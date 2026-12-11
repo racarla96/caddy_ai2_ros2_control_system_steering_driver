@@ -35,9 +35,10 @@
         <!-- Counts del encoder absoluto externo en cada límite físico.      -->
         <!-- reading_encoder_left  → límite izquierdo  (ángulo = +range)     -->
         <!-- reading_encoder_right → límite derecho    (ángulo = −range)     -->
-        <param name="reading_encoder_left">880</param>
-        <param name="reading_encoder_right">4520</param>
-        <param name="reading_encoder_zero_position">2650</param>
+        <!-- Medido en el Caddy AI2 el 2026-12-11 (test_passive): izq 2656, recto 3136, der 3597 -->
+        <param name="reading_encoder_left">2656</param>
+        <param name="reading_encoder_right">3597</param>
+        <param name="reading_encoder_zero_position">3136</param>
         <param name="reading_encoder_resolution">4096</param>
 
         <!-- ── Calibración del potenciómetro (feedback_mode=0) ──────────── -->
