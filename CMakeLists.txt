@@ -86,7 +86,7 @@ set(TEST_SRCS
   src/steering_controller.cpp
 )
 
-foreach(TEST_NAME test_standalone test_passive test_sinusoidal test_calibration)
+foreach(TEST_NAME test_standalone test_passive test_sinusoidal test_calibration calibrate_steering)
   if(TEST_NAME STREQUAL "test_passive" OR TEST_NAME STREQUAL "test_calibration")
     add_executable(${TEST_NAME}
       test/${TEST_NAME}.cpp
@@ -103,7 +103,7 @@ foreach(TEST_NAME test_standalone test_passive test_sinusoidal test_calibration)
   )
 endforeach()
 
-install(TARGETS test_standalone test_passive test_sinusoidal test_calibration
+install(TARGETS test_standalone test_passive test_sinusoidal test_calibration calibrate_steering
   DESTINATION lib/${PROJECT_NAME}
 )
 

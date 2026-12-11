@@ -72,6 +72,18 @@ hardware_interface::CallbackReturn SystemSteeringHardware::on_init(
     return hardware_interface::CallbackReturn::ERROR;
   }
 
+  // Límite de consigna (rad, simétrico). Por defecto = steering_angle_range.
+  // Sirve para no llevar la dirección contra los topes mecánicos aunque el
+  // controlador pida más. No puede ser mayor que steering_angle_range.
+  steering_command_limit_ = param_double(info, "steering_command_limit", steering_angle_range_);
+  if (steering_command_limit_ <= 0.0 || steering_command_limit_ > steering_angle_range_) {
+    RCLCPP_WARN(logger, "steering_command_limit=%.4f fuera de (0, %.4f]; se usa %.4f",
+                steering_command_limit_, steering_angle_range_, steering_angle_range_);
+    steering_command_limit_ = steering_angle_range_;
+  }
+  RCLCPP_INFO(logger, "Límite de consigna: ±%.4f rad (rango calibrado ±%.4f rad)",
+              steering_command_limit_, steering_angle_range_);
+
   // ── Calibración del actuador (angle → motor counts) ──────────────────────
   // actuator_encoder_left:  counts del motor en límite izquierdo → +range
   // actuator_encoder_right: counts del motor en límite derecho   → −range
@@ -370,7 +382,7 @@ hardware_interface::return_type SystemSteeringHardware::write(
   write_counter_ = 0;
 
   if (!std::isnan(hw_commands_[0])) {
-    const double cmd = std::clamp(hw_commands_[0], -steering_angle_range_, steering_angle_range_);
+    const double cmd = std::clamp(hw_commands_[0], -steering_command_limit_, steering_command_limit_);
     const int32_t target = rad_to_motor_counts(cmd) + motor_count_offset_;
     steering_controller_->set_target_position(target);
     steering_controller_->cycle_write();

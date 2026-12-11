@@ -100,6 +100,7 @@ private:
   double feedback_rad_per_unit_;      // rad por count (EPC) o rad por mV (POT)
 
   double steering_angle_range_;       // rad, rango máximo de ±giro
+  double steering_command_limit_;     // rad, límite simétrico de la consigna (≤ range)
 
   // ── Parámetros de temporización ──────────────────────────────────────────
   double controller_manager_frequency_hz_;

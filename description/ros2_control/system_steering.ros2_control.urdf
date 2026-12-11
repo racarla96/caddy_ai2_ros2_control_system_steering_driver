@@ -59,6 +59,9 @@
         <!-- ── Rango de dirección ────────────────────────────────────────── -->
         <!-- Ángulo máximo alcanzable en cada sentido (rad)                  -->
         <param name="steering_angle_range">0.5747</param>
+        <!-- Límite simétrico de la consigna (rad). Para no apoyar en los topes.       -->
+        <!-- Sacar de calibrate_steering (margen × rango). Por defecto = rango.         -->
+        <param name="steering_command_limit">0.50</param>
 
         <!-- ── Temporización ─────────────────────────────────────────────── -->
         <!-- controller_manager_frequency_hz: frecuencia del CM (Hz)         -->
