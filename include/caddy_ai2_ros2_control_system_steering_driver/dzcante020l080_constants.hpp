@@ -195,6 +195,10 @@ constexpr int STARTUP_SLEEP_PDO_MS    = 10;
 // COB-ID = 0x180 + enc_node_id  (standard CANopen TPDO1, mismo base que el
 // RPDO1 del motor pero con distinto node_id → no hay colisión en el bus)
 constexpr uint32_t COB_ENC_TPDO1_BASE = 0x180U;
+// El sensor de ángulo del Caddy AI2 (nodo 127) emite la posición sincronizada
+// por TPDO2 (0x280 + node_id = 0x2FF) en cada SYNC; TPDO1 (0x1FF) solo aparece
+// tras el NMT START. Se aceptan ambos con el mismo formato (int32 LE, 4 bytes).
+constexpr uint32_t COB_ENC_TPDO2_BASE = 0x280U;
 
 // Tipo de transmisión del TPDO1 del encoder: cada SYNC (mismo que TPDO21 del motor)
 constexpr uint8_t ENC_TPDO1_TRANSMISSION_TYPE = 1U;

@@ -108,7 +108,7 @@ void EncoderDriver::process_frame(const can_frame& frame)
     const uint32_t bare_id = frame.can_id & ~static_cast<uint32_t>(CAN_RTR_FLAG);
     const uint32_t nid = node_id_;
 
-    if (bare_id == (COB_ENC_TPDO1_BASE + nid)) {
+    if (bare_id == (COB_ENC_TPDO1_BASE + nid) || bare_id == (COB_ENC_TPDO2_BASE + nid)) {
         process_tpdo1(frame);
     } else if (bare_id == (COB_NODEGUARD_BASE + nid)) {
         // Solo procesar la respuesta del encoder (sin RTR flag)
