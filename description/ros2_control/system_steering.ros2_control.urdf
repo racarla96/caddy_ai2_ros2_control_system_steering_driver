@@ -30,19 +30,21 @@
         <!-- actuator_encoder_right → límite derecho    (ángulo = −range)    -->
         <!-- Caddy AI2 (2026-12-11): en este coche counts NEGATIVOS del motor = giro a la   -->
         <!-- IZQUIERDA (visto con el sensor externo), así que el signo va al revés que en el -->
-        <!-- rbcar. Relación medida en el coche (motor vs sensor, 4 pares): ~104 000 counts/rad -->
-        <!-- → ±104000 × 0,5747 ≈ ±59 800. El cero da igual: el offset se recalcula al activar. -->
-        <param name="actuator_encoder_left">-59800</param>
-        <param name="actuator_encoder_right">59800</param>
+        <!-- rbcar. calibrate_steering (3 ciclos): 124,9 counts motor por count de sensor      -->
+        <!-- → 102 260 counts/rad → ±58 770 en ±0,5747. El cero da igual (offset al activar). -->
+        <param name="actuator_encoder_left">-58770</param>
+        <param name="actuator_encoder_right">58770</param>
 
         <!-- ── Calibración del encoder EPC (feedback_mode=1) ────────────── -->
         <!-- Counts del encoder absoluto externo en cada límite físico.      -->
         <!-- reading_encoder_left  → límite izquierdo  (ángulo = +range)     -->
         <!-- reading_encoder_right → límite derecho    (ángulo = −range)     -->
-        <!-- Medido en el Caddy AI2 el 2026-12-11 (test_passive): izq 2656, recto 3136, der 3597 -->
+        <!-- Caddy AI2, 2026-12-11. left/right = topes MECÁNICOS medidos a mano (test_passive),  -->
+        <!-- definen la escala ±steering_angle_range. zero = media de 3 centros manuales      -->
+        <!-- (3136, 3137, 3128). calibrate_steering: el motor solo llega a 2778 / 3543.       -->
         <param name="reading_encoder_left">2656</param>
         <param name="reading_encoder_right">3597</param>
-        <param name="reading_encoder_zero_position">3136</param>
+        <param name="reading_encoder_zero_position">3133</param>
         <param name="reading_encoder_resolution">4096</param>
 
         <!-- ── Calibración del potenciómetro (feedback_mode=0) ──────────── -->
@@ -59,9 +61,9 @@
         <!-- ── Rango de dirección ────────────────────────────────────────── -->
         <!-- Ángulo máximo alcanzable en cada sentido (rad)                  -->
         <param name="steering_angle_range">0.5747</param>
-        <!-- Límite simétrico de la consigna (rad). Para no apoyar en los topes.       -->
-        <!-- Sacar de calibrate_steering (margen × rango). Por defecto = rango.         -->
-        <param name="steering_command_limit">0.50</param>
+        <!-- Límite simétrico de la consigna (rad). Topes alcanzables con el motor:     -->
+        <!-- +0,437 (izq) / −0,497 (der) desde el cero → 0,9 × 0,437 ≈ 0,39.            -->
+        <param name="steering_command_limit">0.39</param>
 
         <!-- ── Temporización ─────────────────────────────────────────────── -->
         <!-- controller_manager_frequency_hz: frecuencia del CM (Hz)         -->
