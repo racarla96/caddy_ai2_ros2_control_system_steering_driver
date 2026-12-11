@@ -371,8 +371,22 @@ hardware_interface::return_type SystemSteeringHardware::write(
 
   if (!std::isnan(hw_commands_[0])) {
     const double cmd = std::clamp(hw_commands_[0], -steering_angle_range_, steering_angle_range_);
-    steering_controller_->set_target_position(rad_to_motor_counts(cmd) + motor_count_offset_);
+    const int32_t target = rad_to_motor_counts(cmd) + motor_count_offset_;
+    steering_controller_->set_target_position(target);
     steering_controller_->cycle_write();
+    // Diagnóstico (1 Hz): consigna, objetivo en counts, posición real del motor,
+    // si el drive está en OPERATION_ENABLED (si no, cycle_write no envía nada)
+    // y ángulo medido por el sensor.
+    static rclcpp::Clock steady_clock(RCL_STEADY_TIME);
+    RCLCPP_INFO_THROTTLE(rclcpp::get_logger("SystemSteeringHardware"), steady_clock, 1000,
+                         "write: cmd=%.4f rad  target=%d  motor=%d  enabled=%d  medido=%.4f rad",
+                         cmd, target, steering_controller_->get_motor_position(),
+                         static_cast<int>(steering_controller_->is_motor_enabled()),
+                         hw_states_[0]);
+  } else {
+    static rclcpp::Clock steady_clock_nan(RCL_STEADY_TIME);
+    RCLCPP_WARN_THROTTLE(rclcpp::get_logger("SystemSteeringHardware"), steady_clock_nan, 2000,
+                         "write: comando NaN, no se envía consigna");
   }
 
   return hardware_interface::return_type::OK;
