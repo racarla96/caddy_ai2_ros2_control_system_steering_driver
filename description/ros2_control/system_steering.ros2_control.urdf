@@ -30,9 +30,10 @@
         <!-- actuator_encoder_right → límite derecho    (ángulo = −range)    -->
         <!-- Caddy AI2 (2026-12-11): en este coche counts NEGATIVOS del motor = giro a la   -->
         <!-- IZQUIERDA (visto con el sensor externo), así que el signo va al revés que en el -->
-        <!-- rbcar. Relación counts/rad pendiente de medir (open loop).                       -->
-        <param name="actuator_encoder_left">-99000</param>
-        <param name="actuator_encoder_right">97750</param>
+        <!-- rbcar. Relación medida en el coche (motor vs sensor, 4 pares): ~104 000 counts/rad -->
+        <!-- → ±104000 × 0,5747 ≈ ±59 800. El cero da igual: el offset se recalcula al activar. -->
+        <param name="actuator_encoder_left">-59800</param>
+        <param name="actuator_encoder_right">59800</param>
 
         <!-- ── Calibración del encoder EPC (feedback_mode=1) ────────────── -->
         <!-- Counts del encoder absoluto externo en cada límite físico.      -->
