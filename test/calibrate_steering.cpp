@@ -2,7 +2,7 @@
 //
 // Uso (ros2 run o directamente, SIN el launch de la dirección corriendo):
 //   ros2 run caddy_ai2_ros2_control_system_steering_driver calibrate_steering
-//       [can=can_steer_drv] [motor_id=1] [encoder_id=127] [ciclos=3] \
+//       [can=can_steer_drv] [motor_id=1] [encoder_id=127] [ciclos=3]
 //       [vel_counts_s=15000] [steering_angle_range=0.5747] [margen=0.90]
 //
 // Qué hace (RUEDAS EN ALTO, alguien en la seta):
