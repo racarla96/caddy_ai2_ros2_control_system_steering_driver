@@ -63,11 +63,11 @@
         <!-- write_multiplicity: ejecutar write() cada N ciclos CM           -->
         <!-- read_offset / write_offset: desfase en ciclos al activar        -->
         <param name="controller_manager_frequency_hz">${update_rate}</param>
-        <param name="hardware_sample_frequency_hz">500</param>
+        <param name="hardware_sample_frequency_hz">50</param>
         <param name="read_multiplicity">1</param>
-        <param name="write_multiplicity">10</param>
+        <param name="write_multiplicity">1</param>
         <param name="read_offset">0</param>
-        <param name="write_offset">1</param>
+        <param name="write_offset">0</param>
 
       </hardware>
       <joint name="steering_joint">
