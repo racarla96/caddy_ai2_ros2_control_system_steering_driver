@@ -14,7 +14,10 @@
         <!-- ── Modo de feedback ──────────────────────────────────────────── -->
         <!-- 0 = potenciómetro (entradas analógicas del DZCANTE vía SDO 0x201A) -->
         <!-- 1 = encoder EPC (nodo CANopen externo)                           -->
-        <param name="feedback_mode">0</param>
+        <!-- Caddy AI2: el sensor de ángulo es un potenciómetro externo con su propio  -->
+        <!-- nodo CANopen (nodo 127, TPDO1 0x1FF, 4 bytes LE), no la entrada AI del     -->
+        <!-- DZCANTE (AI1 lee ~0 mV). Verificado con test_passive el 2026-12-11.        -->
+        <param name="feedback_mode">1</param>
         <!-- Nodo CANopen del encoder EPC (ignorado si feedback_mode=0):      -->
         <param name="encoder_node_id">127</param>
         <!-- Canal analógico del potenciómetro, 0-based (0=AI1,1=AI2,2=AI3). -->
