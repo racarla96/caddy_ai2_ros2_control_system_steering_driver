@@ -33,6 +33,7 @@
 #include <iomanip>
 #include <iostream>
 #include <string>
+#include <deque>
 #include <thread>
 #include <vector>
 
@@ -47,8 +48,10 @@ static void signal_handler(int) { g_running = false; }
 namespace {
 
 constexpr double DT              = 0.02;    // 50 Hz
-constexpr int32_t STALL_LAG      = 4000;    // counts de retraso que indican bloqueo
-constexpr double STALL_TIME_S    = 0.30;    // tiempo con retraso > STALL_LAG
+constexpr int32_t STALL_LAG      = 3000;    // retraso mínimo para considerar bloqueo
+constexpr int32_t STALL_PROGRESS = 150;     // avance máximo del motor en STALL_TIME_S
+constexpr double STALL_TIME_S    = 0.30;    // ventana de detección de bloqueo
+constexpr double SWEEP_GRACE_S   = 1.0;     // sin detección al arrancar (aceleración / cambio de sentido)
 constexpr int32_t BACKOFF        = 4000;    // retirada tras tocar tope (counts)
 constexpr double MAX_TRAVEL      = 400000;  // seguridad: recorrido máximo por barrido
 constexpr double SWEEP_TIMEOUT_S = 40.0;
@@ -95,8 +98,14 @@ public:
     bool seek(int dir, double speed, Regression& reg, Stop& stop) {
         const int32_t start = sc_.get_motor_position();
         double target = start;
-        double stalled = 0.0, elapsed = 0.0;
+        double elapsed = 0.0;
         int print = 0;
+        // Historial de posiciones del motor de la última ventana STALL_TIME_S.
+        // Bloqueo = el motor casi no avanza en la ventana aunque la consigna va
+        // por delante. (Solo con el retraso daba falsos topes al invertir el
+        // sentido: el drive tarda en acelerar y el retraso supera el umbral.)
+        std::deque<int32_t> hist;
+        const size_t win = static_cast<size_t>(STALL_TIME_S / DT);
         while (true) {
             target += dir * speed * DT;
             const int32_t tgt = static_cast<int32_t>(std::lround(target));
@@ -105,13 +114,17 @@ public:
             const int32_t m = sc_.get_motor_position();
             const int32_t s = sc_.get_position();
             const int32_t lag = std::abs(tgt - m);
-            if (lag < STALL_LAG / 2) reg.add(s, m);  // solo muestras en movimiento libre
-            stalled = (lag > STALL_LAG) ? stalled + DT : 0.0;
+            hist.push_back(m);
+            if (hist.size() > win) hist.pop_front();
+            const int32_t progress = std::abs(hist.back() - hist.front());
+            // Solo muestras en movimiento libre y estable para la regresión
+            if (elapsed > SWEEP_GRACE_S && progress > 10 * STALL_PROGRESS) reg.add(s, m);
             if (++print % 25 == 0) {
                 std::cout << "    motor=" << std::setw(8) << m << "  sensor=" << std::setw(5) << s
                           << "  retraso=" << lag << "\n";
             }
-            if (stalled >= STALL_TIME_S) break;
+            if (elapsed > SWEEP_GRACE_S && hist.size() == win &&
+                progress < STALL_PROGRESS && lag > STALL_LAG) break;
             if (std::abs(target - start) > MAX_TRAVEL || elapsed > SWEEP_TIMEOUT_S) {
                 std::cerr << "[ERROR] No se detecta tope tras " << std::abs(target - start)
                           << " counts / " << elapsed << " s — abortando\n";
@@ -129,7 +142,7 @@ public:
         stop = {static_cast<int32_t>(std::lround(sm / 10)), static_cast<int32_t>(std::lround(ss / 10))};
         std::cout << "  -> TOPE  motor=" << stop.motor << "  sensor=" << stop.sensor << "\n";
         // Retirada para no quedarse apoyado
-        return hold(here - dir * BACKOFF, 0.6);
+        return hold(here - dir * BACKOFF, 1.0);
     }
 
     // Lleva el motor a 'goal' a velocidad limitada.
