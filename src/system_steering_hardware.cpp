@@ -245,18 +245,25 @@ hardware_interface::CallbackReturn SystemSteeringHardware::on_activate(
 
   while (std::chrono::steady_clock::now() < deadline) {
     steering_controller_->cycle_read(kDt);
-    if (steering_controller_->is_motor_enabled()) {
+    // Esperar a OPERATION_ENABLED *y* a la primera lectura válida del sensor de
+    // ángulo (TPDO1 del nodo externo o AI del drive). Sin esa lectura
+    // get_position() devuelve 0, init_rad sale fuera de rango y el offset del
+    // motor queda mal calculado: la dirección se movía sola al activar.
+    if (steering_controller_->is_ready()) {
       break;
     }
     std::this_thread::sleep_for(kPollPeriod);
   }
 
-  if (!steering_controller_->is_motor_enabled()) {
+  if (!steering_controller_->is_ready()) {
     RCLCPP_ERROR(logger,
-                 "Timeout: el drive no alcanzó OPERATION_ENABLED en 5 s. "
+                 "Timeout (5 s): drive en OPERATION_ENABLED=%d, sensor de ángulo válido=%d. "
                  "NMT=%d  DS402=%d",
+                 static_cast<int>(steering_controller_->is_motor_enabled()),
+                 static_cast<int>(steering_controller_->is_ready()),
                  static_cast<int>(steering_controller_->get_motor_nmt_state()),
                  static_cast<int>(steering_controller_->get_motor_drive_state()));
+    steering_controller_->shutdown();
     return hardware_interface::CallbackReturn::FAILURE;
   }
 
@@ -266,6 +273,17 @@ hardware_interface::CallbackReturn SystemSteeringHardware::on_activate(
 
   // Inicializar estado con la posición actual
   const double  init_rad            = feedback_to_rad(steering_controller_->get_position());
+  // Comprobación de cordura: si la lectura inicial cae muy fuera del rango
+  // calibrado (sensor mal calibrado o lectura no válida) no se activa, porque
+  // el offset del motor se calcularía mal y la dirección iría a un tope.
+  if (std::abs(init_rad) > 1.2 * steering_angle_range_) {
+    RCLCPP_ERROR(logger,
+                 "Lectura inicial fuera de rango: %.4f rad (raw=%d, rango ±%.4f). "
+                 "Revisa la calibración del sensor de ángulo. No se activa.",
+                 init_rad, steering_controller_->get_position(), steering_angle_range_);
+    steering_controller_->shutdown();
+    return hardware_interface::CallbackReturn::FAILURE;
+  }
   const int32_t actual_motor_counts = steering_controller_->get_motor_position();
   motor_count_offset_ = actual_motor_counts - rad_to_motor_counts(init_rad);
   hw_states_[0] = init_rad;
