@@ -62,8 +62,8 @@
         <!-- Ángulo máximo alcanzable en cada sentido (rad)                  -->
         <param name="steering_angle_range">0.5747</param>
         <!-- Límite simétrico de la consigna (rad). Topes alcanzables con el motor:     -->
-        <!-- +0,437 (izq) / −0,497 (der) desde el cero → 0,9 × 0,437 ≈ 0,39.            -->
-        <param name="steering_command_limit">0.39</param>
+        <!-- +0,437 (izq) / −0,497 (der) desde el cero → 0,35 (80 % del lado corto).     -->
+        <param name="steering_command_limit">0.35</param>
 
         <!-- ── Temporización ─────────────────────────────────────────────── -->
         <!-- controller_manager_frequency_hz: frecuencia del CM (Hz)         -->
