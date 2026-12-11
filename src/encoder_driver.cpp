@@ -114,6 +114,15 @@ void EncoderDriver::process_frame(const can_frame& frame)
         // Solo procesar la respuesta del encoder (sin RTR flag)
         if (!(frame.can_id & CAN_RTR_FLAG) && frame.can_dlc >= 1) {
             process_nmt_heartbeat(frame.data[0]);
+            // El sensor del Caddy AI2 tarda más en rearrancar tras el RESET_COMM
+            // que la secuencia de configure(): se pierde el NMT START y se queda
+            // en PRE_OPERATIONAL (NodeGuard 0x7F/0xFF) o en boot-up (0x00) sin
+            // emitir PDOs. Si lo vemos así, se le vuelve a mandar START (como
+            // mucho una vez por respuesta de NodeGuard, ~5 Hz).
+            const uint8_t st = frame.data[0] & 0x7FU;
+            if (st == 0x7FU || st == 0x00U) {
+                send_nmt(NMT_START_REMOTE_NODE);
+            }
         }
     }
 }
