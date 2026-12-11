@@ -6,6 +6,8 @@
 //       [vel_counts_s=15000] [steering_angle_range=0.5747] [margen=0.90]
 //
 // Qué hace (RUEDAS EN ALTO, alguien en la seta):
+//   0. Con el motor SIN habilitar (volante libre) muestra el sensor en vivo:
+//      pon las ruedas rectas y pulsa Intro → centro manual de referencia.
 //   1. Arranca el drive y espera a tener motor habilitado y sensor válido.
 //   2. Lleva la dirección despacio contra un tope hasta detectar que el motor
 //      ya no avanza (bloqueo), registra motor y sensor, se retira un poco y
@@ -17,7 +19,7 @@
 //      y sugiere los parámetros del URDF (reading_encoder_*, actuator_encoder_*,
 //      steering_command_limit = margen × rango) para que el ángulo útil sea
 //      simétrico y no se apoye en los topes.
-//   4. Deja la dirección en el cero calculado y apaga el drive.
+//   4. Deja la dirección en el centro manual y apaga el drive.
 //
 // Ctrl+C en cualquier momento → QUICK_STOP y salida.
 
@@ -34,6 +36,9 @@
 #include <thread>
 #include <vector>
 
+#include <linux/can.h>
+
+#include "caddy_ai2_ros2_control_system_steering_driver/socket_can_interface.hpp"
 #include "caddy_ai2_ros2_control_system_steering_driver/steering_controller.hpp"
 
 static std::atomic<bool> g_running{true};
@@ -150,6 +155,55 @@ double spread(const std::vector<int32_t>& v) {
     return *mx - *mn;
 }
 
+
+// Fase 0: lee el sensor sin habilitar el motor (NMT START al nodo del sensor +
+// SYNC a 50 Hz) hasta que el usuario pulse Intro. Devuelve la media de las
+// lecturas del último medio segundo, o -1 si se cancela.
+double read_manual_center(const std::string& iface, uint8_t enc_id)
+{
+    SocketCANInterface can(iface);
+    if (!can.init()) { std::cerr << "[ERROR] No se pudo abrir " << iface << "\n"; return -1; }
+
+    can_frame nmt{};
+    nmt.can_id = 0x000; nmt.can_dlc = 2; nmt.data[0] = 0x01; nmt.data[1] = enc_id;
+    can.write(nmt);
+
+    std::atomic<bool> enter{false};
+    std::thread waiter([&enter] { std::string l; std::getline(std::cin, l); enter = true; });
+    waiter.detach();
+
+    std::cout << "[centro] Motor SIN habilitar: gira el volante a mano y deja las ruedas\n"
+                 "         RECTAS respecto al chasis. Pulsa Intro para fijar el centro.\n";
+    std::vector<int32_t> last;
+    int32_t value = -1;
+    int iter = 0;
+    while (g_running && !enter) {
+        can_frame sync{}; sync.can_id = 0x080; sync.can_dlc = 0;
+        can.write(sync);
+        std::vector<can_frame> frames;
+        can.read(frames, nullptr, 0);
+        for (const auto& f : frames) {
+            const uint32_t id = f.can_id & CAN_SFF_MASK;
+            if ((id == 0x180U + enc_id || id == 0x280U + enc_id) && f.can_dlc >= 4) {
+                value = static_cast<int32_t>(f.data[0] | (f.data[1] << 8) |
+                                             (f.data[2] << 16) | (static_cast<uint32_t>(f.data[3]) << 24));
+            }
+        }
+        if (value >= 0) {
+            last.push_back(value);
+            if (last.size() > 25) last.erase(last.begin());
+        }
+        if (++iter % 10 == 0) {
+            std::cout << "\r  sensor=" << std::setw(5) << value << "   " << std::flush;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    std::cout << "\n";
+    if (!g_running || last.empty()) return -1;
+    double sum = 0; for (auto v : last) sum += v;
+    return sum / last.size();
+}
+
 }  // namespace
 
 int main(int argc, char* argv[])
@@ -171,6 +225,10 @@ int main(int argc, char* argv[])
               << "  rango supuesto ±" << range << " rad  margen " << margin << "\n"
               << "  RUEDAS EN ALTO. Ctrl+C = parada.\n"
               << "  (No lances a la vez system_steering.launch.py)\n\n";
+
+    const double s_manual = read_manual_center(can_iface, enc_id);
+    if (s_manual < 0) { std::cerr << "[ERROR] Sin lectura del sensor o cancelado\n"; return 1; }
+    std::cout << "[centro] Centro manual = " << std::fixed << std::setprecision(1) << s_manual << "\n\n";
 
     SteeringController sc(can_iface, motor_id, enc_id);
     if (!sc.init()) { std::cerr << "[ERROR] init() falló\n"; return 1; }
@@ -223,7 +281,11 @@ int main(int argc, char* argv[])
     const double motor_per_rad = a / rad_per_s;
     const double act_left  =  motor_per_rad * range;                // counts relativos (+range)
     const double act_right = -motor_per_rad * range;
-    const double limit     = margin * range;
+    // Con el cero en el centro manual, cada lado tiene un recorrido distinto:
+    const double rad_left_manual  = (s_left  - s_manual) * rad_per_s;   // > 0
+    const double rad_right_manual = (s_right - s_manual) * rad_per_s;   // < 0
+    const double limit_sym    = margin * range;
+    const double limit_manual = margin * std::min(rad_left_manual, -rad_right_manual);
     const double deg_sensor = (s_right - s_left) * 360.0 / 4096.0;
 
     std::cout << std::fixed << std::setprecision(1)
@@ -231,6 +293,14 @@ int main(int argc, char* argv[])
               << "  Tope izquierdo (sensor): " << s_left  << "  (dispersión " << d_left  << ")\n"
               << "  Tope derecho  (sensor): " << s_right << "  (dispersión " << d_right << ")\n"
               << "  Cero simétrico        : " << s_zero << "\n"
+              << "  Centro manual (Intro) : " << s_manual << "\n"
+              << "  Desviación manual−sim : " << (s_manual - s_zero) << " counts = "
+              << std::setprecision(4) << (s_manual - s_zero) * rad_per_s << " rad ("
+              << std::setprecision(2) << (s_manual - s_zero) * rad_per_s * 180.0 / M_PI << "°)\n"
+              << std::setprecision(4)
+              << "  Con centro manual: izq +" << rad_left_manual << " rad, der "
+              << rad_right_manual << " rad\n"
+              << std::setprecision(1)
               << "  Motor +counts gira a la " << (pos_is_left ? "IZQUIERDA" : "DERECHA") << "\n"
               << std::setprecision(0)
               << "  Relación motor/ángulo : " << motor_per_rad << " counts/rad (con rango ±"
@@ -242,19 +312,25 @@ int main(int argc, char* argv[])
               << std::setprecision(0)
               << "    <param name=\"reading_encoder_left\">" << s_left << "</param>\n"
               << "    <param name=\"reading_encoder_right\">" << s_right << "</param>\n"
-              << "    <param name=\"reading_encoder_zero_position\">" << s_zero << "</param>\n"
               << "    <param name=\"actuator_encoder_left\">" << act_left << "</param>\n"
               << "    <param name=\"actuator_encoder_right\">" << act_right << "</param>\n"
+              << "   Opción A, cero = centro manual (ruedas rectas):\n"
+              << "    <param name=\"reading_encoder_zero_position\">" << s_manual << "</param>\n"
               << std::setprecision(4)
-              << "    <param name=\"steering_command_limit\">" << limit << "</param>\n\n";
+              << "    <param name=\"steering_command_limit\">" << limit_manual << "</param>\n"
+              << std::setprecision(0)
+              << "   Opción B, cero = punto medio entre topes (simétrico):\n"
+              << "    <param name=\"reading_encoder_zero_position\">" << s_zero << "</param>\n"
+              << std::setprecision(4)
+              << "    <param name=\"steering_command_limit\">" << limit_sym << "</param>\n\n";
 
     // Dejar la dirección en el cero simétrico
-    const int32_t m_zero = static_cast<int32_t>(std::lround(a * s_zero + b));
-    std::cout << "[final] Llevando al cero simétrico (motor≈" << m_zero << ")...\n";
+    const int32_t m_zero = static_cast<int32_t>(std::lround(a * s_manual + b));
+    std::cout << "[final] Llevando al centro manual (motor≈" << m_zero << ")...\n";
     if (r.go_to(m_zero, speed)) {
         std::cout << "[final] motor=" << sc.get_motor_position()
                   << "  sensor=" << sc.get_position() << " (objetivo " << std::setprecision(0)
-                  << s_zero << ")\n";
+                  << s_manual << ")\n";
     }
     sc.shutdown();
     return 0;
