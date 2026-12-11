@@ -234,10 +234,16 @@ int main(int argc, char* argv[])
     if (!sc.init()) { std::cerr << "[ERROR] init() falló\n"; return 1; }
 
     // Esperar motor habilitado + sensor válido
+    // Igual que on_activate del hardware: no se aborta por FAULT durante la espera,
+    // porque el drive puede arrancar con un fallo enclavado (p. ej. error de
+    // seguimiento de la sesión anterior) que tick_ds402 resetea solo.
     for (double t = 0; g_running && !sc.is_ready(); t += DT) {
         sc.cycle_read(DT);
-        if (sc.has_fault() || t > 10.0) {
-            std::cerr << "[ERROR] Sin motor habilitado o sin sensor (10 s)\n";
+        if (t > 10.0) {
+            std::cerr << "[ERROR] 10 s sin estar listo: motor habilitado="
+                      << sc.is_motor_enabled() << "  fault=" << sc.has_fault()
+                      << "  NMT=" << static_cast<int>(sc.get_motor_nmt_state())
+                      << "  DS402=" << static_cast<int>(sc.get_motor_drive_state()) << "\n";
             sc.shutdown(); return 1;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
